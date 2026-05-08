@@ -11,7 +11,7 @@ import Home from "../screens/Home";
 import Discover from "../screens/Discover";
 import Bookmark from "../screens/Bookmark";
 import Notification from "../screens/Notification";
-import DetailRecipe from "../screens/DetailRecipe";
+import DetailRecipe from "../screens/DetailRecipe"; // Sudah diubah ke DetailRecipe
 
 // IMPORT ICON
 import {
@@ -32,35 +32,21 @@ function MainApp() {
     <Tab.Navigator
       screenOptions={{
         tabBarHideOnKeyboard: true,
-        tabBarActiveTintColor: colors.green(),
-        tabBarInactiveTintColor: colors.grey(),
+        tabBarActiveTintColor: colors.green(), // Menggunakan warna hijau GoDiet
+        tabBarInactiveTintColor: colors.grey(), // Menggunakan warna abu-abu
         tabBarStyle: {
-          // 1. Tetap kotak (hapus borderRadius)
-          borderRadius: 0,
-          
-          // 2. Tinggi tetap ramping/kecil
-          height: 65, 
-          
-          // 3. Gunakan position absolute agar bisa diatur jarak bawahnya
-          position: 'absolute',
-          bottom: 25, // 👈 Angka ini yang menaikkan posisi kotak ke atas
-          left: 0,
-          right: 0,
-          
-          // 4. Styling visual
+          paddingBottom: 10,
+          paddingTop: 8,
+          height: 68,
           backgroundColor: colors.white(),
           borderTopWidth: 1,
-          borderTopColor: colors.grey(0.1),
-          elevation: 0, // Matikan shadow agar tidak terlihat melayang lingkaran
+          borderTopColor: colors.grey(0.1), // Transparansi 10%
         },
         tabBarLabelStyle: {
-          marginBottom: 8,
+          marginTop: 2,
           fontSize: 10,
-          fontFamily: fontType.button,
+          fontFamily: fontType.button, // Menggunakan Poppins-Medium dari fonts.js
         },
-        tabBarIconStyle: {
-          marginTop: 4,
-        }
       }}
     >
       <Tab.Screen
@@ -72,6 +58,7 @@ function MainApp() {
           headerShown: false,
         }}
       />
+
       <Tab.Screen
         name="Discover"
         component={Discover}
@@ -81,6 +68,7 @@ function MainApp() {
           headerShown: false,
         }}
       />
+
       <Tab.Screen
         name="Bookmark"
         component={Bookmark}
@@ -90,6 +78,7 @@ function MainApp() {
           headerShown: false,
         }}
       />
+
       <Tab.Screen
         name="Notification"
         component={Notification}
@@ -117,6 +106,7 @@ const Router = () => {
           headerShown: false,
         }}
       />
+
       {/* Halaman Detail Resep */}
       <Stack.Screen
         name="DetailRecipe"
@@ -126,7 +116,7 @@ const Router = () => {
           animationEnabled: true,
           gestureEnabled: true,
           gestureDirection: "horizontal",
-          ...TransitionPresets.SlideFromRightIOS,
+          ...TransitionPresets.SlideFromRightIOS, // Animasi slide dari kanan
         }}
       />
     </Stack.Navigator>
