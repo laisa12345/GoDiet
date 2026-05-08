@@ -1,59 +1,132 @@
-import React from "react";
-import { NavigationContainer } from "@react-navigation/native";
-import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { useFonts } from "expo-font";
+import React, { useState } from "react";
+import { 
+  StyleSheet, 
+  Text, 
+  View, 
+  ScrollView, 
+  TouchableOpacity 
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Bell } from "lucide-react-native";
 
-// ✅ 1. Import Tema & Font (Sesuai kodemu)
-import { fontType, colors } from "./src/assets/theme";
+import KartuHorizontal from "../components/KartuHorizontal";
+import KartuKecil from "../components/KartuKecil";
 
-// ✅ 2. Import Screen GoDiet (Sesuaikan nama file di folder screens kamu)
-import HomeScreen from "./src/screens/HomeScreen"; 
-import RecipeDetailScreen from "./src/screens/RecipeDetailScreen";
-import ProfileScreen from "./src/screens/ProfileScreen";
+import colors from "../../assets/theme/colors";
 
-const Stack = createNativeStackNavigator();
+// ✅ 1. Import fontType DIHAPUS karena menyebabkan error
+// ✅ 2. Import nama variabel data yang benar
+import { recipeList } from "../data/recipes"; 
 
-export default function App() {
-  // ✅ 3. Load Font sebelum aplikasi merender tampilan
-  const [loaded] = useFonts(fontType);
+const Home = () => {
+  const [activeCategory, setActiveCategory] = useState("Semua");
 
-  if (!loaded) {
-    return null; // Tampilkan blank (atau bisa diganti loading screen) sampai font siap
-  }
+  // Mencegah error jika data kosong
+  if (!recipeList) return null;
 
-  // ✅ 4. Tampilan utama GoDiet menggunakan React Navigation
   return (
-    <NavigationContainer>
-      <Stack.Navigator 
-        initialRouteName="Home"
-        screenOptions={{
-          headerStyle: { backgroundColor: colors.white() },
-          headerTintColor: colors.black(),
-          headerTitleStyle: { fontFamily: 'Poppins-Bold' },
-          headerShadowVisible: false, // Tampilan bersih tanpa bayangan header
-        }}
-      >
-        {/* Halaman Utama: Daftar Resep */}
-        <Stack.Screen 
-          name="Home" 
-          component={HomeScreen} 
-          options={{ headerShown: false }} // Header disembunyikan agar pakai custom header di dalam HomeScreen
-        />
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.white() }]}>
+      <ScrollView showsVerticalScrollIndicator={false}>
+        
+        <View style={styles.header}>
+          {/* ✅ 3. fontType diganti langsung dengan nama font ("Poppins-Bold") */}
+          <Text style={[styles.brandLogo, { color: colors.black(), fontFamily: "Poppins-Bold" }]}>
+            GoDiet<Text style={{ color: colors.green() }}>.</Text>
+          </Text>
+          <TouchableOpacity>
+            <Bell color="#EAB308" fill="#EAB308" size={24} />
+          </TouchableOpacity>
+        </View>
 
-        {/* Halaman Detail Resep */}
-        <Stack.Screen 
-          name="RecipeDetail" 
-          component={RecipeDetailScreen} 
-          options={{ title: "Detail Resep" }} 
-        />
+        <ScrollView 
+          horizontal 
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.categoryContainer}
+        >
+          {["Semua", "Sarapan", "Makan Siang", "Makan Malam"].map((cat, index) => (
+            <TouchableOpacity 
+              key={index} 
+              style={[
+                styles.categoryButton, 
+                activeCategory === cat ? { backgroundColor: colors.lightGreen(0.2) } : { backgroundColor: colors.grey(0.1) }
+              ]}
+              onPress={() => setActiveCategory(cat)}
+            >
+              {/* ✅ 4. fontType diganti dengan "Poppins-Medium" */}
+              <Text style={[
+                styles.categoryText, 
+                { fontFamily: "Poppins-Medium" },
+                activeCategory === cat ? { color: colors.green() } : { color: colors.grey() }
+              ]}>
+                {cat}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
 
-        {/* Halaman Profil User */}
-        <Stack.Screen 
-          name="Profile" 
-          component={ProfileScreen} 
-          options={{ title: "Profil Saya" }} 
-        />
-      </Stack.Navigator>
-    </NavigationContainer>
+        <View style={styles.section}>
+          {/* ✅ 5. fontType diganti dengan "Poppins-Bold" */}
+          <Text style={[styles.sectionTitle, { color: colors.black(), fontFamily: "Poppins-Bold" }]}>
+            Rekomendasi Utama
+          </Text>
+          <ScrollView 
+            horizontal 
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.rekomendasiContainer}
+          >
+            {recipeList.slice(0, 2).map((item) => (
+              <KartuHorizontal key={item.id} item={item} />
+            ))}
+          </ScrollView>
+        </View>
+
+        <View style={[styles.section, { paddingBottom: 30 }]}>
+          {/* ✅ 6. fontType diganti dengan "Poppins-Bold" */}
+          <Text style={[styles.sectionTitle, { color: colors.black(), fontFamily: "Poppins-Bold" }]}>
+            Eksplor Resep
+          </Text>
+          {recipeList.map((item) => (
+            <KartuKecil key={item.id} item={item} />
+          ))}
+        </View>
+
+      </ScrollView>
+    </SafeAreaView>
   );
-}
+};
+
+export default Home;
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 24,
+    paddingTop: 20,
+    paddingBottom: 15,
+  },
+  brandLogo: { fontSize: 24 },
+  categoryContainer: {
+    paddingHorizontal: 24,
+    gap: 10,
+    marginBottom: 20,
+  },
+  categoryButton: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 20,
+  },
+  categoryText: { fontSize: 14 },
+  section: { marginBottom: 10 },
+  sectionTitle: {
+    fontSize: 18,
+    paddingHorizontal: 24,
+    marginBottom: 15,
+  },
+  rekomendasiContainer: {
+    paddingHorizontal: 24,
+    paddingBottom: 10,
+  }
+});

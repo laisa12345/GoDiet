@@ -9,6 +9,11 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Bookmark as BookmarkIcon, Flame, Clock } from "lucide-react-native";
+import { useNavigation } from "@react-navigation/native";
+
+// Pastikan path import ini sesuai dengan project Anda
+import colors from "../../assets/theme/colors"; 
+import { fontType } from "../../assets/theme/fonts"; // (atau fontFamily, sesuaikan dengan nama variabel di file fonts.js Anda)
 
 const resepTersimpan = [
   {
@@ -30,23 +35,46 @@ const resepTersimpan = [
 ];
 
 const Bookmark = () => {
+  // 1. Inisialisasi navigation
+  const navigation = useNavigation();
+
   const renderItemResep = ({ item }) => (
-    <TouchableOpacity style={styles.cardItem} activeOpacity={0.7}>
+    <TouchableOpacity 
+      style={styles.cardItem} 
+      activeOpacity={0.7}
+      onPress={() => 
+        navigation.navigate("DetailRecipe", {
+          recipeId: item.id,
+        })
+      }
+    >
       <Image source={{ uri: item.gambar }} style={styles.cardImage} />
       <View style={styles.cardContent}>
         <View style={styles.cardHeader}>
-          <Text style={styles.kategoriText}>{item.kategori}</Text>
-          <BookmarkIcon size={20} color="#27AE60" fill="#27AE60" />
+          <Text style={[styles.kategoriText, { color: colors.green(), fontFamily: fontType.highlight }]}>
+            {item.kategori}
+          </Text>
+          <TouchableOpacity>
+            <BookmarkIcon size={20} color={colors.green()} fill={colors.green()} />
+          </TouchableOpacity>
         </View>
-        <Text style={styles.judulText} numberOfLines={2}>{item.judul}</Text>
+        
+        <Text style={[styles.judulText, { color: colors.black(), fontFamily: fontType.recipeTitle }]} numberOfLines={2}>
+          {item.judul}
+        </Text>
+        
         <View style={styles.statsContainer}>
           <View style={styles.statItem}>
-            <Flame size={14} color="#94A3B8" />
-            <Text style={styles.statText}>{item.kalori}</Text>
+            <Flame size={14} color={colors.grey(0.6)} />
+            <Text style={[styles.statText, { color: colors.grey(0.8), fontFamily: fontType.body }]}>
+              {item.kalori}
+            </Text>
           </View>
           <View style={styles.statItem}>
-            <Clock size={14} color="#94A3B8" />
-            <Text style={styles.statText}>{item.waktu}</Text>
+            <Clock size={14} color={colors.grey(0.6)} />
+            <Text style={[styles.statText, { color: colors.grey(0.8), fontFamily: fontType.body }]}>
+              {item.waktu}
+            </Text>
           </View>
         </View>
       </View>
@@ -54,11 +82,12 @@ const Bookmark = () => {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
-      {/* Header dibuat di dalam View yang punya padding agar tidak ke pojok */}
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.white() }]}>
       <View style={styles.header}>
-        <Text style={styles.title}>Menu Tersimpan</Text>
-        <BookmarkIcon color="#0F172A" size={24} />
+        <Text style={[styles.title, { color: colors.black(), fontFamily: fontType.title }]}>
+          Menu Tersimpan
+        </Text>
+        <BookmarkIcon color={colors.black()} size={24} />
       </View>
 
       <FlatList
@@ -77,7 +106,6 @@ export default Bookmark;
 const styles = StyleSheet.create({
   container: { 
     flex: 1, 
-    backgroundColor: "#FFFFFF" 
   },
   header: { 
     flexDirection: "row", 
@@ -88,12 +116,11 @@ const styles = StyleSheet.create({
   },
   title: { 
     fontSize: 20, 
-    fontWeight: "bold", 
-    color: "#0F172A" 
   },
   listContent: {
     paddingHorizontal: 24,
     paddingBottom: 20,
+    paddingTop: 10,
   },
   cardItem: {
     flexDirection: "row",
@@ -102,13 +129,19 @@ const styles = StyleSheet.create({
     padding: 12,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
+    borderColor: "rgba(0,0,0,0.05)",
+    // Shadow
     elevation: 2,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 5,
   },
   cardImage: {
-    width: 80,
-    height: 80,
+    width: 85,
+    height: 85,
     borderRadius: 12,
+    backgroundColor: "#F1F5F9",
   },
   cardContent: {
     flex: 1,
@@ -118,20 +151,22 @@ const styles = StyleSheet.create({
   cardHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
+    alignItems: "center",
   },
   kategoriText: {
     fontSize: 10,
-    fontWeight: "bold",
-    color: "#27AE60",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
   },
   judulText: {
-    fontSize: 15,
-    fontWeight: "bold",
-    color: "#1E293B",
+    fontSize: 16,
+    lineHeight: 22,
+    marginTop: 2,
   },
   statsContainer: {
     flexDirection: "row",
     gap: 15,
+    marginTop: 4,
   },
   statItem: {
     flexDirection: "row",
@@ -140,6 +175,5 @@ const styles = StyleSheet.create({
   },
   statText: {
     fontSize: 12,
-    color: "#64748B",
   },
 });

@@ -1,209 +1,183 @@
-import React from "react";
 import { 
   StyleSheet, 
   Text, 
   View, 
+  FlatList, 
+  Animated, 
   TextInput, 
-  Image, 
-  TouchableOpacity, 
-  FlatList 
+  TouchableOpacity 
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Search, Bookmark, Clock, Flame } from "lucide-react-native";
+import React, { useRef } from 'react';
+// Tambahkan useSafeAreaInsets
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { Search } from "lucide-react-native";
 
-// Data menu diet
-const dataMenu = [
-  {
-    id: "1",
-    kategori: "SARAPAN",
-    judul: "Buah",
-    kalori: "250 Kcal",
-    waktu: "10 Mins",
-    // Gambar PERTAMA ini saja yang diubah menjadi mangkuk oatmeal berry
-    gambar: "https://images.pexels.com/photos/5945848/pexels-photo-5945848.jpeg?auto=compress&cs=tinysrgb&w=400",
-  },
-  {
-    id: "2",
-    kategori: "MAKAN SIANG",
-    judul: "Salmon Panggang",
-    kalori: "450 Kcal",
-    waktu: "25 Mins",
-    // Dikembalikan ke gambar Salmon pilihan Anda
-    gambar: "https://images.unsplash.com/photo-1467003909585-2f8a72700288?auto=format&fit=crop&q=80&w=200", 
-  },
-  {
-    id: "3",
-    kategori: "MINUMAN",
-    judul: "Smoothie Hijau",
-    kalori: "120 Kcal",
-    waktu: "5 Mins",
-    // Dikembalikan ke gambar Buah/Smoothie pilihan Anda
-    gambar: "https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&q=80&w=200", 
-  },
-  {
-    id: "4",
-    kategori: "MAKAN MALAM",
-    judul: "Ayam Kukus Sayuran",
-    kalori: "300 Kcal",
-    waktu: "20 Mins",
-    // Dikembalikan ke gambar Ayam pilihan Anda
-    gambar: "https://images.unsplash.com/photo-1532550907401-a500c9a57435?auto=format&fit=crop&q=80&w=200", 
-  },
+import colors from "../../assets/theme/colors";
+import { fontFamily } from "../../assets/theme/fonts";
+import { recipeList } from "../data/recipes";
+import KartuKecil from "../components/KartuKecil";
+
+const dataKategori = [
+  { id: 1, label: "Sarapan" },
+  { id: 2, label: "Makan Siang" },
+  { id: 3, label: "Makan Malam" },
+  { id: 4, label: "Cemilan" },
+  { id: 5, label: "Minuman" },
 ];
 
+const ItemRecent = ({ item }) => (
+  <TouchableOpacity style={recent.button} activeOpacity={0.7}>
+    <Text style={recent.label}>{item.label}</Text>
+  </TouchableOpacity>
+);
+
 const Discover = () => {
-  const renderItemMenu = ({ item }) => (
-    <TouchableOpacity style={styles.cardItem} activeOpacity={0.7}>
-      <Image source={{ uri: item.gambar }} style={styles.cardImage} />
-      
-      <View style={styles.cardContent}>
-        <View style={styles.cardHeader}>
-          <Text style={styles.kategoriText}>{item.kategori}</Text>
-          <TouchableOpacity>
-            <Bookmark size={20} color="#64748B" />
-          </TouchableOpacity>
-        </View>
-        
-        <Text style={styles.judulText} numberOfLines={2}>
-          {item.judul}
-        </Text>
-        
-        <View style={styles.statsContainer}>
-          <View style={styles.statItem}>
-            <Flame size={14} color="#94A3B8" />
-            <Text style={styles.statText}>{item.kalori}</Text>
-          </View>
-          <View style={styles.statItem}>
-            <Clock size={14} color="#94A3B8" />
-            <Text style={styles.statText}>{item.waktu}</Text>
-          </View>
-        </View>
-      </View>
-    </TouchableOpacity>
-  );
+  const insets = useSafeAreaInsets(); // Ambil data area aman (atas, bawah, dll)
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const diffClampY = Animated.diffClamp(scrollY, 0, 142);
+
+  const recentY = diffClampY.interpolate({
+    inputRange: [0, 142],
+    outputRange: [0, -142],
+    extrapolate: 'clamp',
+  });
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <View style={styles.searchBar}>
-          <Search size={18} color="#64748B" />
-          <TextInput 
-            placeholder="Cari menu diet, bahan masakan..." 
+    <View style={styles.mainContainer}>
+      {/* ================= HEADER (Disesuaikan dengan Insets) ================= */}
+      <Animated.View 
+        style={[
+          styles.header, 
+          { 
+            paddingTop: insets.top + 10, // Otomatis menyesuaikan Notch HP
+            height: insets.top + 60,
+            transform: [{ translateY: recentY }] 
+          }
+        ]}
+      >
+        <View style={styles.bar}>
+          <Search size={18} color={colors.grey()} />
+          <TextInput
+            placeholder="Cari menu diet..."
             style={styles.placeholder}
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor={colors.grey(0.6)}
           />
         </View>
-      </View>
+      </Animated.View>
 
-      <View style={styles.listContainer}>
-        <Text style={styles.sectionTitle}>Rekomendasi Menu Diet</Text>
-        
+      {/* ================= KATEGORI (Disesuaikan posisinya) ================= */}
+      <Animated.View
+        style={[
+          recent.container,
+          { 
+            top: insets.top + 60, 
+            transform: [{ translateY: recentY }] 
+          }
+        ]}
+      >
+        <Text style={recent.text}>Pencarian Terakhir</Text>
         <FlatList
-          data={dataMenu}
-          keyExtractor={(item) => item.id}
-          renderItem={renderItemMenu}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 20 }}
+          data={dataKategori}
+          keyExtractor={(item) => item.id.toString()}
+          renderItem={({ item }) => <ItemRecent item={item} />}
+          ItemSeparatorComponent={() => <View style={{ width: 10 }} />}
+          contentContainerStyle={{ paddingHorizontal: 24, paddingVertical: 10 }}
+          horizontal
+          showsHorizontalScrollIndicator={false}
         />
-      </View>
-    </SafeAreaView>
+      </Animated.View>
+
+      {/* ================= LIST RESEP ================= */}
+      <Animated.ScrollView
+        showsVerticalScrollIndicator={false}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          { useNativeDriver: true }
+        )}
+        scrollEventThrottle={16}
+        contentContainerStyle={{ 
+          paddingTop: insets.top + 150, // Ruang kosong agar tidak tertutup header
+          paddingBottom: 100,
+          paddingHorizontal: 24
+        }}
+      >
+        <View style={styles.listCard}>
+          {recipeList.map((item, index) => (
+            <KartuKecil item={item} key={index} />
+          ))}
+        </View>
+      </Animated.ScrollView>
+    </View>
   );
 };
 
 export default Discover;
 
 const styles = StyleSheet.create({
-  container: { 
-    flex: 1, 
-    backgroundColor: "#FFFFFF" 
-  },
-  header: { 
-    paddingHorizontal: 24, 
-    paddingTop: 10, 
-    paddingBottom: 15 
-  },
-  searchBar: { 
-    flexDirection: "row", 
-    paddingHorizontal: 15, 
-    height: 48, 
-    gap: 10,
-    alignItems: "center", 
-    backgroundColor: "#F8FAFC", 
-    borderRadius: 24, 
-    borderWidth: 1,
-    borderColor: "#E2E8F0"
-  },
-  placeholder: { 
-    fontSize: 14, 
-    color: "#1E293B", 
-    flex: 1 
-  },
-  listContainer: {
+  mainContainer: {
     flex: 1,
-    paddingHorizontal: 24,
-  },
-  sectionTitle: { 
-    fontSize: 18, 
-    fontWeight: "bold", 
-    color: "#1E293B", 
-    marginBottom: 16 
-  },
-  cardItem: {
-    flexDirection: "row",
     backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 12,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
-    elevation: 2,
   },
-  cardImage: {
-    width: 85,
-    height: 85,
-    borderRadius: 12,
-    backgroundColor: "#E2E8F0", 
+  listCard: {
+    gap: 12,
   },
-  cardContent: {
+  header: {
+    paddingHorizontal: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    position: 'absolute',
+    top: 0,
+    zIndex: 1000,
+    right: 0,
+    left: 0,
+    backgroundColor: "#FFFFFF",
+    borderBottomWidth: 1,
+    borderBottomColor: colors.grey(0.05),
+  },
+  bar: {
+    flexDirection: "row",
+    paddingHorizontal: 12,
+    height: 45,
+    gap: 10,
+    alignItems: "center",
+    backgroundColor: colors.grey(0.05),
+    borderRadius: 20,
     flex: 1,
-    marginLeft: 16,
-    justifyContent: "space-between",
   },
-  cardHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+  placeholder: {
+    fontSize: 14,
+    fontFamily: fontFamily.button,
+    color: colors.black(),
+    flex: 1,
   },
-  kategoriText: {
-    fontSize: 10,
-    fontWeight: "bold",
-    color: "#27AE60", 
-    letterSpacing: 0.5,
+});
+
+const recent = StyleSheet.create({
+  container: {
+    position: 'absolute',
+    backgroundColor: "#FFFFFF",
+    zIndex: 999,
+    left: 0,
+    right: 0,
   },
-  judulText: {
-    fontSize: 15,
-    fontWeight: "bold",
-    color: "#334155",
-    marginTop: 4,
-    marginBottom: 8,
-    lineHeight: 20,
+  button: {
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.grey(0.1),
+    backgroundColor: "#FFFFFF",
   },
-  statsContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 16,
-  },
-  statItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  statText: {
+  label: {
     fontSize: 12,
-    color: "#64748B",
+    fontFamily: fontFamily.button,
+    color: colors.grey(),
+  },
+  text: {
+    fontSize: 14,
+    fontFamily: fontFamily.title,
+    color: colors.black(),
+    paddingHorizontal: 24,
+    paddingTop: 10,
   },
 });

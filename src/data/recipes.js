@@ -1,4 +1,4 @@
-export const RecipeList = [
+export const recipeList = [
   { 
     id: 1, 
     title: 'Salad Quinoa', 
@@ -11,7 +11,7 @@ export const RecipeList = [
     id: 2, 
     title: 'Oatmeal Berry', 
     category: 'Sarapan', 
-    image: 'https://images.unsplash.com/photo-1517673132405-a56a62b18caf?w=600', 
+    image:'https://img.freepik.com/foto-gratis/bubur-oatmeal-dengan-raspberry-blueberry-dan-almond-dalam-mangkuk-di-atas-meja-kayu_123827-32353.jpg?semt=ais_hybrid&w=740&q=80',
     calories: 250, 
     duration: '10' 
   },
@@ -38,13 +38,5 @@ export const RecipeList = [
     image: 'https://images.unsplash.com/photo-1598515214211-89d3c73ae83b?w=600', 
     calories: 280, 
     duration: '30' 
-  },
-  { 
-    id: 6, 
-    title: 'Kacang Almond', 
-    category: 'Cemilan', 
-    image: 'https://images.unsplash.com/photo-1508029050012-05941458e38c?w=600', 
-    calories: 150, 
-    duration: '2' 
-  },
+  }
 ];
