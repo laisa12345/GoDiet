@@ -92,7 +92,7 @@ const Bookmark = () => {
 
       <FlatList
         data={resepTersimpan}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item) => String(item.id)} // ✅ Cegah error 'double'
         renderItem={renderItemResep}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}

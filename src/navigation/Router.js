@@ -1,123 +1,80 @@
 import React from "react";
 import { createStackNavigator, TransitionPresets } from "@react-navigation/stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { Home as HomeIcon, Bookmark as BookmarkIcon, Bell, Compass } from "lucide-react-native";
 
-// IMPORT TEMA (Warna & Font)
-import colors from "../../assets/theme/colors";
-import { fontType } from "../../assets/theme/fonts";
-
-// IMPORT HALAMAN / SCREEN
+// Import Screens
 import Home from "../screens/Home";
 import Discover from "../screens/Discover";
 import Bookmark from "../screens/Bookmark";
 import Notification from "../screens/Notification";
-import DetailRecipe from "../screens/DetailRecipe"; // Sudah diubah ke DetailRecipe
+import Search from "../screens/Search";
+import AddRecipe from "../screens/AddRecipe";
+import DetailRecipe from "../screens/DetailRecipe"; // ✅ Tambahkan ini
+import colors from "../../assets/theme/colors";
 
-// IMPORT ICON
-import {
-  Home as HomeIcon,
-  Search,
-  Bookmark as BookmarkIcon,
-  Bell,
-} from "lucide-react-native";
-
-const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
+const Tab = createBottomTabNavigator();
 
-// =======================================
-// FUNGSI UNTUK MENU TAB BAWAH (BOTTOM TAB)
-// =======================================
-function MainApp() {
+const MainApp = () => {
   return (
     <Tab.Navigator
       screenOptions={{
-        tabBarHideOnKeyboard: true,
-        tabBarActiveTintColor: colors.green(), // Menggunakan warna hijau GoDiet
-        tabBarInactiveTintColor: colors.grey(), // Menggunakan warna abu-abu
-        tabBarStyle: {
-          paddingBottom: 10,
-          paddingTop: 8,
-          height: 68,
-          backgroundColor: colors.white(),
-          borderTopWidth: 1,
-          borderTopColor: colors.grey(0.1), // Transparansi 10%
-        },
-        tabBarLabelStyle: {
-          marginTop: 2,
-          fontSize: 10,
-          fontFamily: fontType.button, // Menggunakan Poppins-Medium dari fonts.js
-        },
+        headerShown: false,
+        tabBarActiveTintColor: colors.green(),
+        tabBarInactiveTintColor: colors.grey(),
+        tabBarStyle: { height: 65, paddingBottom: 10, paddingTop: 10 },
       }}
     >
-      <Tab.Screen
-        name="Home"
-        component={Home}
-        options={{
-          tabBarLabel: "Beranda",
-          tabBarIcon: ({ color }) => <HomeIcon color={color} size={24} />,
-          headerShown: false,
-        }}
+      <Tab.Screen 
+        name="Beranda" 
+        component={Home} 
+        options={{ tabBarIcon: ({ color }) => <HomeIcon color={color} size={24} /> }} 
       />
-
-      <Tab.Screen
-        name="Discover"
-        component={Discover}
-        options={{
-          tabBarLabel: "Jelajahi",
-          tabBarIcon: ({ color }) => <Search color={color} size={24} />,
-          headerShown: false,
-        }}
+      <Tab.Screen 
+        name="Jelajahi" 
+        component={Discover} 
+        options={{ tabBarIcon: ({ color }) => <Compass color={color} size={24} /> }} 
       />
-
-      <Tab.Screen
-        name="Bookmark"
-        component={Bookmark}
-        options={{
-          tabBarLabel: "Simpan",
-          tabBarIcon: ({ color }) => <BookmarkIcon color={color} size={24} />,
-          headerShown: false,
-        }}
+      <Tab.Screen 
+        name="Simpan" 
+        component={Bookmark} 
+        options={{ tabBarIcon: ({ color }) => <BookmarkIcon color={color} size={24} /> }} 
       />
-
-      <Tab.Screen
-        name="Notification"
-        component={Notification}
-        options={{
-          tabBarLabel: "Notifikasi",
-          tabBarIcon: ({ color }) => <Bell color={color} size={24} />,
-          headerShown: false,
-        }}
+      <Tab.Screen 
+        name="Notifikasi" 
+        component={Notification} 
+        options={{ tabBarIcon: ({ color }) => <Bell color={color} size={24} /> }} 
       />
     </Tab.Navigator>
   );
-}
+};
 
-// =======================================
-// ROUTER UTAMA APP (STACK NAVIGATOR)
-// =======================================
 const Router = () => {
   return (
-    <Stack.Navigator>
-      {/* Halaman utama berisi tab navigator */}
-      <Stack.Screen
-        name="MainApp"
-        component={MainApp}
-        options={{
-          headerShown: false,
-        }}
+    <Stack.Navigator initialRouteName="MainApp">
+      <Stack.Screen name="MainApp" component={MainApp} options={{ headerShown: false }} />
+      
+      {/* Screen satuan (Detail, Search, Add) diletakkan di luar MainApp */}
+      <Stack.Screen 
+        name="DetailRecipe" 
+        component={DetailRecipe} 
+        options={{ 
+          headerShown: false, 
+          ...TransitionPresets.SlideFromRightIOS 
+        }} 
       />
-
-      {/* Halaman Detail Resep */}
-      <Stack.Screen
-        name="DetailRecipe"
-        component={DetailRecipe}
-        options={{
-          headerShown: false,
-          animationEnabled: true,
-          gestureEnabled: true,
-          gestureDirection: "horizontal",
-          ...TransitionPresets.SlideFromRightIOS, // Animasi slide dari kanan
-        }}
+      
+      <Stack.Screen 
+        name="Search" 
+        component={Search} 
+        options={{ headerShown: false, ...TransitionPresets.SlideFromRightIOS }} 
+      />
+      
+      <Stack.Screen 
+        name="AddRecipe" 
+        component={AddRecipe} 
+        options={{ headerShown: false, ...TransitionPresets.SlideFromRightIOS }} 
       />
     </Stack.Navigator>
   );
