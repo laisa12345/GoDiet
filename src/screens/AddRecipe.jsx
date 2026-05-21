@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -6,13 +6,26 @@ import {
   Pressable,
   StyleSheet,
   ScrollView,
+  ActivityIndicator,
+  Alert,
 } from "react-native";
 import { ArrowLeft } from "lucide-react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import colors from "../../assets/theme/colors"; 
 import { fontType } from "../../assets/theme/fonts";
+import axios from "axios"; 
+
 const AddRecipe = () => {
-  // Kategori disesuaikan dengan kebutuhan diet pengguna Go Diett
+  const navigation = useNavigation();
+  const route = useRoute();
+
+  // State untuk mengontrol loading spinner saat simpan data
+  const [loading, setLoading] = useState(false);
+
+  // Menangkap data lemparan dari halaman sebelumnya jika dalam mode EDIT
+  const editModeData = route.params?.editRecipeData;
+
+  // Daftar kategori diet
   const recipeCategories = [
     { id: 1, name: "Breakfast" },
     { id: 2, name: "Lunch" },
@@ -24,17 +37,34 @@ const AddRecipe = () => {
     { id: 8, name: "High Protein" },
   ];
 
-  // Menggunakan nama state 'recipeData' agar lebih relevan dibanding 'blogData'
+  // State Utama Form (Semua input text ditampung sebagai String awal)
   const [recipeData, setRecipeData] = useState({
     title: "",
     description: "",
     category: {},
-    calories: "", // Tambahan fitur: Input kalori
+    calories: "", // Menampung input total_kalori
+    duration: "", // Menampung input waktu_masak
   });
 
   const [imageUrl, setImageUrl] = useState("");
-  const navigation = useNavigation();
 
+  // Hook useEffect untuk memuat data resep lama jika mendeteksi Mode Edit
+  useEffect(() => {
+    if (editModeData) {
+      setRecipeData({
+        title: editModeData.title || editModeData.judul || "",
+        description: editModeData.description || editModeData.deskripsi || "",
+        category: editModeData.category 
+          ? { id: editModeData.category.id, name: editModeData.category.name }
+          : { id: null, name: editModeData.kategori || "" },
+        calories: editModeData.calories || String(editModeData.total_kalori || ""),
+        duration: editModeData.duration || String(editModeData.waktu_masak || ""),
+      });
+      setImageUrl(editModeData.image || editModeData.cover_image || "");
+    }
+  }, [editModeData]);
+
+  // Handler pengubah state input
   const handleInputChange = (key, value) => {
     setRecipeData({
       ...recipeData,
@@ -42,15 +72,64 @@ const AddRecipe = () => {
     });
   };
 
+  // Fungsi Utama Simpan Data (POST Baru / PUT Edit) ke MockAPI
+  const handleSaveRecipe = async () => {
+    // Validasi input wajib terisi
+    if (!recipeData.title || !recipeData.description || !recipeData.category.name) {
+      Alert.alert("Peringatan", "Judul, Bahan/Langkah, dan Kategori wajib diisi!");
+      return;
+    }
+
+    setLoading(true);
+
+    // Pemetaan payload data agar SINKRON dengan skema database baru Anda
+    const payload = {
+      judul: recipeData.title,
+      deskripsi: recipeData.description,
+      kategori: recipeData.category.name,
+      cover_image: imageUrl || "https://images.unsplash.com/photo-1490645935967-10de6ba17061?q=80&w=256",
+      penulis: "3b2b4e8c-12ec-4f76-8890-bc890123abcd", // Contoh placeholder UUID penulismu
+      total_kalori: recipeData.calories ? Number(recipeData.calories) : 0, // Dikonversi ke int4/integer
+      waktu_masak: recipeData.duration ? Number(recipeData.duration) : 0,   // Dikonversi ke int4/integer
+    };
+
+    try {
+      if (editModeData) {
+        // AKSI PUT: Mengupdate data yang sudah ada berdasarkan ID resep
+        await axios.put(
+          `https://6a0ece5f1736097c360a9306.mockapi.io/resep/${editModeData.id}`,
+          payload
+        );
+        Alert.alert("Sukses", "Resep berhasil diperbarui!");
+        navigation.pop(1); // Kembali ke screen sebelumnya dan refresh
+      } else {
+        // AKSI POST: Menambahkan resep baru ke server MockAPI
+        await axios.post(
+          "https://6a0ece5f1736097c360a9306.mockapi.io/resep",
+          payload
+        );
+        Alert.alert("Sukses", "Resep baru berhasil diunggah ke Go Diet!");
+        navigation.goBack();
+      }
+    } catch (error) {
+      console.error("Gagal mengirim data resep ke MockAPI:", error);
+      Alert.alert("Error", "Gagal memproses data ke server API.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <View style={styles.container}>
       {/* HEADER */}
       <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack()}>
+        <Pressable onPress={() => navigation.goBack()} disabled={loading}>
           <ArrowLeft color={colors.black()} size={24} />
         </Pressable>
         <View style={styles.headerTitleWrapper}>
-          <Text style={styles.headerTitle}>Post New Recipe</Text>
+          <Text style={styles.headerTitle}>
+            {editModeData ? "Edit Recipe" : "Post New Recipe"}
+          </Text>
         </View>
       </View>
 
@@ -66,11 +145,12 @@ const AddRecipe = () => {
             onChangeText={(text) => handleInputChange("title", text)}
             placeholderTextColor={colors.grey(0.6)}
             style={inputStyles.titleInput}
+            disabled={loading}
           />
         </View>
 
         {/* INPUT BAHAN & LANGKAH */}
-        <View style={[inputStyles.card, { minHeight: 200 }]}>
+        <View style={[inputStyles.card, { minHeight: 160 }]}>
           <TextInput
             placeholder="Ingredients and Cooking Steps..."
             value={recipeData.description}
@@ -79,6 +159,7 @@ const AddRecipe = () => {
             multiline
             textAlignVertical="top"
             style={inputStyles.contentInput}
+            disabled={loading}
           />
         </View>
 
@@ -90,6 +171,33 @@ const AddRecipe = () => {
             onChangeText={(text) => setImageUrl(text)}
             placeholderTextColor={colors.grey(0.6)}
             style={inputStyles.contentInput}
+            disabled={loading}
+          />
+        </View>
+
+        {/* INPUT TOTAL KALORI (BARU) */}
+        <View style={inputStyles.card}>
+          <TextInput
+            placeholder="Total Calories (e.g. 350)"
+            value={recipeData.calories}
+            onChangeText={(text) => handleInputChange("calories", text)}
+            keyboardType="numeric" // Membuka numpad otomatis di HP
+            placeholderTextColor={colors.grey(0.6)}
+            style={inputStyles.contentInput}
+            disabled={loading}
+          />
+        </View>
+
+        {/* INPUT WAKTU MASAK (BARU) */}
+        <View style={inputStyles.card}>
+          <TextInput
+            placeholder="Cooking Time in minutes (e.g. 20)"
+            value={recipeData.duration}
+            onChangeText={(text) => handleInputChange("duration", text)}
+            keyboardType="numeric"
+            placeholderTextColor={colors.grey(0.6)}
+            style={inputStyles.contentInput}
+            disabled={loading}
           />
         </View>
 
@@ -98,7 +206,9 @@ const AddRecipe = () => {
           <Text style={categoryStyles.label}>Select Category</Text>
           <View style={categoryStyles.wrapper}>
             {recipeCategories.map((item) => {
-              const isActive = item.id === recipeData.category.id;
+              const isActive = 
+                item.id === recipeData.category.id || 
+                item.name === recipeData.category.name;
               return (
                 <Pressable
                   key={item.id}
@@ -109,6 +219,7 @@ const AddRecipe = () => {
                     categoryStyles.item,
                     { backgroundColor: isActive ? colors.green() : colors.grey(0.08) }
                   ]}
+                  disabled={loading}
                 >
                   <Text style={[
                     categoryStyles.text,
@@ -128,11 +239,18 @@ const AddRecipe = () => {
         <Pressable
           style={({ pressed }) => [
             styles.submitButton,
-            { opacity: pressed ? 0.8 : 1 },
+            { opacity: pressed || loading ? 0.8 : 1 },
           ]}
-          onPress={() => console.log("Recipe Submitted:", { ...recipeData, imageUrl })}
+          onPress={handleSaveRecipe}
+          disabled={loading}
         >
-          <Text style={styles.submitText}>Upload Recipe</Text>
+          {loading ? (
+            <ActivityIndicator color={colors.white()} />
+          ) : (
+            <Text style={styles.submitText}>
+              {editModeData ? "Update Recipe" : "Upload Recipe"}
+            </Text>
+          )}
         </Pressable>
       </View>
     </View>
@@ -158,7 +276,7 @@ const styles = StyleSheet.create({
   headerTitleWrapper: {
     flex: 1,
     alignItems: "center",
-    marginRight: 24, // Offset to center text relative to back button
+    marginRight: 24,
   },
   headerTitle: {
     fontFamily: fontType.recipeTitle,

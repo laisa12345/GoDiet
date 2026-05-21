@@ -1,16 +1,17 @@
 import React from "react";
 import { createStackNavigator, TransitionPresets } from "@react-navigation/stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { Home as HomeIcon, Bookmark as BookmarkIcon, Bell, Compass } from "lucide-react-native";
+import { Home as HomeIcon, Bookmark as BookmarkIcon, Compass, User } from "lucide-react-native"; 
 
 // Import Screens
 import Home from "../screens/Home";
 import Discover from "../screens/Discover";
 import Bookmark from "../screens/Bookmark";
-import Notification from "../screens/Notification";
+import Profile from "../screens/Profile"; 
 import Search from "../screens/Search";
 import AddRecipe from "../screens/AddRecipe";
-import DetailRecipe from "../screens/DetailRecipe"; // ✅ Tambahkan ini
+import DetailRecipe from "../screens/DetailRecipe"; 
+import EditRecipeForm from "../screens/EditRecipeForm"; // ✅ 1. IMPORT FILE EDIT RECIPE FORM DI SINI
 import colors from "../../assets/theme/colors";
 
 const Stack = createStackNavigator();
@@ -42,9 +43,9 @@ const MainApp = () => {
         options={{ tabBarIcon: ({ color }) => <BookmarkIcon color={color} size={24} /> }} 
       />
       <Tab.Screen 
-        name="Notifikasi" 
-        component={Notification} 
-        options={{ tabBarIcon: ({ color }) => <Bell color={color} size={24} /> }} 
+        name="Profil" 
+        component={Profile} 
+        options={{ tabBarIcon: ({ color }) => <User color={color} size={24} /> }} 
       />
     </Tab.Navigator>
   );
@@ -55,7 +56,6 @@ const Router = () => {
     <Stack.Navigator initialRouteName="MainApp">
       <Stack.Screen name="MainApp" component={MainApp} options={{ headerShown: false }} />
       
-      {/* Screen satuan (Detail, Search, Add) diletakkan di luar MainApp */}
       <Stack.Screen 
         name="DetailRecipe" 
         component={DetailRecipe} 
@@ -75,6 +75,16 @@ const Router = () => {
         name="AddRecipe" 
         component={AddRecipe} 
         options={{ headerShown: false, ...TransitionPresets.SlideFromRightIOS }} 
+      />
+
+      {/* ✅ 2. DAFTARKAN SCREEN EDIT RECIPE FORM DI SINI AGAR BISA DIAKSES */}
+      <Stack.Screen 
+        name="EditRecipeForm" 
+        component={EditRecipeForm} 
+        options={{ 
+          headerShown: false, 
+          ...TransitionPresets.SlideFromRightIOS 
+        }} 
       />
     </Stack.Navigator>
   );

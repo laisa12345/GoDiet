@@ -1,33 +1,42 @@
 import React from "react";
 import { StyleSheet, Text, View, TouchableOpacity } from "react-native";
 import { Image } from "expo-image";
-import { BookOpen } from "lucide-react-native"; // Menggunakan ikon Buku
+import { BookOpen } from "lucide-react-native"; 
 import { useNavigation } from "@react-navigation/native";
 
 const KartuKecil = ({ item }) => {
   const navigation = useNavigation();
 
+  // Amankan data teks dan fallback jika nama properti dari API berbeda
+  const titleText = String(item?.title || item?.judul || "Tanpa Judul");
+  const categoryText = String(item?.category || item?.kategori || "Diet");
+  const caloriesText = String(item?.calories || item?.kalori || "0");
+  const durationText = String(item?.duration || item?.waktu || "0");
+  const imageUrl = item?.image || item?.gambar || "https://images.unsplash.com/photo-1490645935967-10de6ba17061?q=80&w=256";
+
   return (
     <TouchableOpacity
       style={styles.cardItem}
       activeOpacity={0.7}
-      onPress={() => navigation.navigate("DetailRecipe", { recipeId: item.id })}
+      // PENTING: Paksa parameter ID menjadi String murni agar aman di navigasi stack
+      onPress={() => navigation.navigate("DetailRecipe", { recipeId: String(item?.id) })}
     >
       <Image
         style={styles.cardImage}
-        source={{ uri: item.image }}
+        source={{ uri: imageUrl }}
         contentFit="cover"
         transition={200}
       />
       <View style={styles.cardContent}>
-        <Text style={styles.cardCategory}>{item.category}</Text>
-        <Text style={styles.cardTitle} numberOfLines={1}>{item.title}</Text>
+        <Text style={styles.cardCategory}>{categoryText}</Text>
+        <Text style={styles.cardTitle} numberOfLines={1}>{titleText}</Text>
 
         <View style={styles.cardInfo}>
-          <Text style={styles.cardText}>{item.calories} Kalori</Text>
+          {/* PENTING: Teks gabungan wajib dipastikan string murni */}
+          <Text style={styles.cardText}>{caloriesText} Kalori</Text>
           <View style={styles.infoGroup}>
             <BookOpen size={14} color="#94A3B8" />
-            <Text style={styles.cardText}>{item.duration} Menit Masak</Text>
+            <Text style={styles.cardText}>{durationText} Menit Masak</Text>
           </View>
         </View>
       </View>
@@ -42,12 +51,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     backgroundColor: "#FFFFFF",
     borderRadius: 16,
-    padding: 12, // Memberikan jarak antara gambar dan garis luar
-    marginHorizontal: 24, // Mencegah kartu melar menyentuh ujung HP
+    padding: 12, 
+    marginHorizontal: 24, 
     marginBottom: 16,
     borderWidth: 1,
     borderColor: "#F1F5F9",
-    // Efek bayangan tipis agar elegan
     elevation: 2,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
@@ -68,7 +76,7 @@ const styles = StyleSheet.create({
   cardCategory: {
     fontSize: 10,
     fontFamily: "Poppins-SemiBold",
-    color: "#0284C7", // Warna biru seperti di contoh modul
+    color: "#0284C7", 
     textTransform: "uppercase",
     marginBottom: 4,
   },
@@ -79,7 +87,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   cardInfo: {
-    flexDirection: "column", // Menyusun Kalori & Waktu ke bawah
+    flexDirection: "column", 
     gap: 4,
   },
   infoGroup: {
