@@ -3,33 +3,123 @@ import {
   Text,
   View,
   TouchableOpacity,
-  Image,
   Animated,
-  Alert,
   ActivityIndicator,
+  Modal,
+  Pressable,
+  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   ArrowLeft,
+  Heart,
   Bookmark,
+  MessageCircle,
   Share2,
+  MoreVertical,
+  Edit,
+  Trash,
   Trash2,
   Star,
   Clock,
   Flame,
 } from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
-import axios from "axios";
-import colors from "../../assets/theme/colors";
+import { Image } from "expo-image";
+import { colors } from "../../assets/theme";
+import { formatNumber } from "../utils/formatNumber";
+import { formatDate } from "../utils/formatDate";
+import { supabase } from "../libs/supabase";
 
 const DetailRecipe = ({ route }) => {
   const { recipeData } = route.params;
   const navigation = useNavigation();
+  
+  // State Management
+  const [selectedRecipe, setSelectedRecipe] = useState(recipeData);
   const [isBookmarked, setIsBookmarked] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const scrollY = useRef(new Animated.Value(0)).current;
+  const recipeId = selectedRecipe?.id;
+
+  // Efek Samping: Memuat data resep ter-update dari Supabase saat halaman dibuka
+  useEffect(() => {
+    if (recipeId) {
+      getRecipeById();
+    }
+  }, [recipeId]);
+
+  // 1. Ambil Data Spesifik Resep dari Supabase (Pengganti getBlogById)
+  const getRecipeById = async () => {
+    try {
+      setLoading(true);
+      const response = await supabase
+        .from("resep")
+        .select("*")
+        .eq("id", recipeId)
+        .single();
+
+      if (response.error) throw response.error;
+      
+      // Sanitasi data agar cocok dengan struktur UI
+      if (response.data) {
+        const item = response.data;
+        setSelectedRecipe({
+          id: item.id ? String(item.id) : String(recipeId),
+          title: item.judul ? String(item.judul) : "Menu Diet Sehat",
+          description: item.deskripsi ? String(item.deskripsi) : "",
+          category: item.kategori ? String(item.kategori) : "General",
+          image: item.cover_image ? String(item.cover_image) : "https://images.unsplash.com/photo-1490645935967-10de6ba17061?q=80&w=256",
+          calories: item.total_kalori ? String(item.total_kalori) : "0",
+          duration: item.waktu_masak ? String(item.waktu_masak) : "0",
+          rating: item.rating ? String(item.rating) : "4.8",
+        });
+      }
+    } catch (error) {
+      console.error("Gagal mengambil detail resep:", error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 2. Fungsi Hapus Resep dari Supabase (Pengganti handleDelete berbasis Axios/Blog)
+  const handleDelete = async () => {
+    Alert.alert(
+      "Hapus Resep",
+      `Apakah Anda yakin ingin menghapus resep "${selectedRecipe?.title}" secara permanen?`,
+      [
+        { text: "Batal", style: "cancel" },
+        {
+          text: "Hapus",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              setLoading(true);
+              const { error } = await supabase
+                .from("resep")
+                .delete()
+                .eq("id", recipeId);
+
+              if (error) throw error;
+
+              Alert.alert("Sukses", "Resep berhasil dihapus.");
+              
+              // Kembali ke halaman profile dan memicu refresh data
+              navigation.navigate("MainApp", { screen: "Profile" });
+            } catch (error) {
+              console.error("Gagal menghapus resep:", error.message);
+              Alert.alert("Error", "Gagal menghapus resep dari database.");
+            } finally {
+              setLoading(false);
+            }
+          },
+        },
+      ],
+      { cancelable: true }
+    );
+  };
 
   // Animasi Kontrol Navigasi/Header saat Scroll
   const diffClampHeader = Animated.diffClamp(scrollY, 0, 52);
@@ -44,45 +134,20 @@ const DetailRecipe = ({ route }) => {
     outputRange: [0, 100],
   });
 
-  const selectedRecipe = recipeData;
-  const recipeId = selectedRecipe?.id;
-  
-  // Mengambil deskripsi/cara pembuatan dari API
-  const teksDeskripsi = selectedRecipe?.description || selectedRecipe?.deskripsi || "Nikmati sajian sehat nan lezat yang disusun khusus untuk mendukung program diet GoDiet Anda.";
+  // Mengambil deskripsi/cara pembuatan resep
+  const teksDeskripsi = selectedRecipe?.description || "Nikmati sajian sehat nan lezat yang disusun khusus untuk mendukung program diet GoDiet Anda.";
 
-  // Fungsi Hapus Resep dengan Konfirmasi Alert
-  const handleDelete = () => {
-    Alert.alert(
-      "Hapus Resep",
-      `Apakah Anda yakin ingin menghapus resep "${selectedRecipe?.title || selectedRecipe?.judul}" secara permanen?`,
-      [
-        { text: "Batal", style: "cancel" },
-        {
-          text: "Hapus",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              setIsDeleting(true);
-              await axios.delete(
-                `https://6a0ece5f1736097c360a9306.mockapi.io/resep/${recipeId}`
-              );
-              setIsDeleting(false);
-              Alert.alert("Sukses", "Resep berhasil dihapus.");
-              navigation.goBack();
-            } catch (error) {
-              setIsDeleting(false);
-              console.error("Gagal menghapus resep:", error);
-              Alert.alert("Error", "Gagal menghapus resep dari server.");
-            }
-          },
-        },
-      ]
+  if (!selectedRecipe && loading) {
+    return (
+      <View style={styles.centerWrapper}>
+        <ActivityIndicator size="large" color={colors.green()} />
+      </View>
     );
-  };
+  }
 
   if (!selectedRecipe) {
     return (
-      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+      <View style={styles.centerWrapper}>
         <Text style={{ fontFamily: "Poppins-Medium" }}>Data resep gagal dimuat.</Text>
       </View>
     );
@@ -115,38 +180,39 @@ const DetailRecipe = ({ route }) => {
         <View style={styles.imageContainer}>
           <Image
             style={styles.image}
-            source={{ uri: selectedRecipe.image || selectedRecipe.cover_image }}
-            resizeMode="cover"
+            source={{ uri: selectedRecipe.image }}
+            contentFit="cover"
+            transition={200}
           />
         </View>
 
         <View style={styles.metaContainer}>
           <Text style={[styles.kategori, { color: colors.green(), fontFamily: "Poppins-Medium" }]}>
-            {selectedRecipe.category || selectedRecipe.kategori}
+            {selectedRecipe.category}
           </Text>
           <View style={styles.ratingContainer}>
             <Star color="#F59E0B" fill="#F59E0B" size={16} />
             <Text style={[styles.ratingText, { color: colors.black(), fontFamily: "Poppins-Bold" }]}>
-              {selectedRecipe.rating || "4.8"}
+              {selectedRecipe.rating}
             </Text>
           </View>
         </View>
 
         <Text style={[styles.title, { color: colors.black(), fontFamily: "Poppins-Bold" }]}>
-          {selectedRecipe.title || selectedRecipe.judul}
+          {selectedRecipe.title}
         </Text>
 
         <View style={styles.infoContainer}>
           <View style={styles.infoItem}>
             <Clock size={16} color={colors.grey()} />
             <Text style={[styles.infoText, { fontFamily: "Poppins-Medium" }]}>
-              {selectedRecipe.duration || selectedRecipe.waktu_masak} Min
+              {selectedRecipe.duration} Min
             </Text>
           </View>
           <View style={styles.infoItem}>
             <Flame size={16} color={colors.green()} />
             <Text style={[styles.infoText, { fontFamily: "Poppins-Medium" }]}>
-              {selectedRecipe.calories || selectedRecipe.total_kalori} Kcal
+              {selectedRecipe.calories} Kcal
             </Text>
           </View>
         </View>
@@ -167,6 +233,7 @@ const DetailRecipe = ({ route }) => {
           style={[styles.btnPrimary, { backgroundColor: colors.green() }]}
           onPress={() => navigation.navigate('EditRecipeForm', { recipeData: selectedRecipe })}
           activeOpacity={0.8}
+          disabled={loading}
         >
           <Text style={[styles.btnPrimaryText, { fontFamily: "Poppins-Bold" }]}>
             Update Resep
@@ -177,10 +244,10 @@ const DetailRecipe = ({ route }) => {
         <TouchableOpacity
           style={[styles.btnActionSquare, { borderColor: colors.grey(0.2), marginRight: 12 }]}
           onPress={handleDelete}
-          disabled={isDeleting}
+          disabled={loading}
           activeOpacity={0.7}
         >
-          {isDeleting ? (
+          {loading ? (
             <ActivityIndicator size="small" color="#FF5A5F" />
           ) : (
             <Trash2 color="#FF5A5F" size={24} />
@@ -196,6 +263,7 @@ const DetailRecipe = ({ route }) => {
           ]}
           onPress={() => setIsBookmarked(!isBookmarked)}
           activeOpacity={0.7}
+          disabled={loading}
         >
           <Bookmark
             color={isBookmarked ? colors.green() : colors.grey()}
@@ -213,6 +281,7 @@ export default DetailRecipe;
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  centerWrapper: { flex: 1, justifyContent: "center", alignItems: "center" },
   header: { paddingHorizontal: 24, justifyContent: "space-between", flexDirection: "row", alignItems: "center", height: 52, position: "absolute", top: 0, left: 0, right: 0, backgroundColor: "#FFFFFF", zIndex: 1000 },
   headerRight: { flexDirection: "row", gap: 14, alignItems: "center" },
   scrollContent: { paddingHorizontal: 24, paddingTop: 62, paddingBottom: 120 },

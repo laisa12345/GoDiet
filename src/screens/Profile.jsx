@@ -8,132 +8,229 @@ import {
   FlatList,
   StatusBar,
   Dimensions,
-  ActivityIndicator
+  ActivityIndicator,
+  RefreshControl
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { ChevronLeft, Settings, Plus, Flame, Clock } from 'lucide-react-native';
 import { colors } from '../../assets/theme';
-import axios from 'axios';
+
+// Import Tambahan Sesuai Panduan Modul
+import { supabase } from "../libs/supabase";
+import { useActionSheet } from "@expo/react-native-action-sheet";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { formatDate } from "../utils/formatDate";
 
 const { width } = Dimensions.get('window');
 const CARD_WIDTH = (width - 60) / 2; 
 
 export default function Profile() {
   const navigation = useNavigation();
+  const { showActionSheetWithOptions } = useActionSheet();
+
+  // 🔄 State Management (Diselaraskan menggunakan nama recipesData)
   const [recipesData, setRecipesData] = useState([]);
+  const [profileData, setProfileData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const getRecipesData = async () => {
+  // Fungsi Logout via Supabase & AsyncStorage
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    await AsyncStorage.removeItem("@user_session"); 
+    navigation.reset({
+      index: 0,
+      routes: [{ name: "Login" }],
+    });
+  };
+
+  // Trigger Action Sheet Menu Settings
+  const openActionSheet = () => {
+    const options = ["Log out", "Cancel"];
+    const destructiveButtonIndex = 0;
+    const cancelButtonIndex = 1;
+
+    showActionSheetWithOptions(
+      {
+        options,
+        cancelButtonIndex,
+        destructiveButtonIndex,
+      },
+      (selectedIndex) => {
+        if (selectedIndex === 0) {
+          handleLogout();
+        }
+      }
+    );
+  };
+
+  // Ambil Data Profil User Aktif dari Supabase
+  const getDataProfile = async () => {
     try {
-      // Mengambil data langsung dari endpoint resource '/resep'
-      const response = await axios.get(
-        "https://6a0ece5f1736097c360a9306.mockapi.io/resep"
-      );
+      const { data: { user } } = await supabase.auth.getUser();
 
-      const sanitizedData = response.data.map((item, index) => ({
-        id: item.id ? String(item.id) : String(index),
-        title: item.judul ? String(item.judul) : "Menu Diet Sehat",
-        description: item.deskripsi ? String(item.deskripsi) : "",
-        category: item.kategori ? String(item.kategori) : "General",
-        image: item.cover_image ? String(item.cover_image) : "https://images.unsplash.com/photo-1490645935967-10de6ba17061?q=80&w=256",
-        calories: item.total_kalori ? String(item.total_kalori) : "0",
-        duration: item.waktu_masak ? String(item.waktu_masak) : "0",
-      }));
+      if (user) {
+        const { data, error } = await supabase
+          .from("users")
+          .select("*")
+          .eq("id", user.id) 
+          .maybeSingle(); 
 
-      setRecipesData(sanitizedData);
-      setLoading(false);
+        if (error) throw error;
+
+        if (data) {
+          setProfileData(data); 
+        } else {
+          setProfileData({
+            id: user.id,
+            full_name: user.user_metadata?.full_name || "GoDiet Member",
+            email: user.email,
+            created_at: user.created_at,
+            photo_url: null,
+            total_post: "0",
+            followers_count: "0",
+            following_count: "0"
+          });
+        }
+      }
     } catch (error) {
-      console.error("Gagal memuat data profil dari MockAPI baru:", error);
-      setLoading(false); 
+      console.error("Error fetching profile:", error.message);
     }
   };
 
+  // 🔄 Fungsi Mengambil Data Resep (Menggunakan setRecipesData agar sinkron)
+  const getRecipesData = async () => {
+    try {
+      const { data, error } = await supabase
+        .from("resep")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+
+      // 🔄 Diubah ke setRecipesData agar sesuai dengan deklarasi awal di atas
+      setRecipesData(data || []); 
+
+    } catch (error) {
+      console.error("Gagal memuat resep di profile:", error.message);
+    }
+  };
+
+  // Logika Tarik Layar (Pull to Refresh)
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    getDataProfile().then(() => {
+      getRecipesData().then(() => {
+        setRefreshing(false);
+      });
+    });
+  }, []);
+
+  // 🔄 Memuat Data Setiap Kali Halaman Profil Fokus/Terbuka kembali
   useFocusEffect(
     useCallback(() => {
-      setLoading(true);
-      getRecipesData();
+      const initProfilePage = async () => {
+        setLoading(true);
+        await getDataProfile();
+        await getRecipesData();
+        setLoading(false);
+      };
+
+      initProfilePage();
     }, [])
   );
 
-  const ProfileHeader = () => (
-    <View style={styles.headerContainer}>
-      <View style={styles.ornamentCircleLeft} />
-      <View style={styles.ornamentCircleRight} />
+  // Komponen Header Profil Komplit
+  const ProfileHeader = () => {
+    if (!profileData) return null;
 
-      <View style={styles.topNav}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.navButton}>
-          <ChevronLeft color={colors.black()} size={26} />
-        </TouchableOpacity>
-        <Text style={styles.navTitle}>Profil Kontributor</Text>
-        <TouchableOpacity style={styles.navButton}>
-          <Settings color={colors.black()} size={22} />
-        </TouchableOpacity>
+    return (
+      <View style={styles.headerContainer}>
+        <View style={styles.ornamentCircleLeft} />
+        <View style={styles.ornamentCircleRight} />
+
+        <View style={styles.topNav}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.navButton}>
+            <ChevronLeft color={colors.black()} size={26} />
+          </TouchableOpacity>
+          <Text style={styles.navTitle}>Profil Kontributor</Text>
+          <TouchableOpacity onPress={openActionSheet} style={styles.navButton}>
+            <Settings color={colors.black()} size={22} />
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.profileCentralInfo}>
+          <View style={styles.avatarWrapper}>
+            <Image
+              source={{ uri: profileData.photo_url || "https://api.dicebear.com/9.x/adventurer/png?seed=LaisaImama" }}
+              style={styles.avatar}
+            />
+          </View>
+          <Text style={styles.nameText}>{profileData.full_name || "GoDiet Member"}</Text>
+          <Text style={styles.memberText}>
+            Diet Partner sejak {profileData.created_at ? formatDate(profileData.created_at) : "2026"}
+          </Text>
+        </View>
+
+        <View style={styles.statsBar}>
+          <View style={styles.statBox}>
+            <Text style={styles.statValue}>{recipesData ? recipesData.length.toString() : "0"}</Text>
+            <Text style={styles.statLabel}>Resep</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statBox}>
+            <Text style={styles.statValue}>{profileData.followers_count || "0"}</Text>
+            <Text style={styles.statLabel}>Pengikut</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statBox}>
+            <Text style={styles.statValue}>{profileData.following_count || "0"}</Text>
+            <Text style={styles.statLabel}>Mengikuti</Text>
+          </View>
+        </View>
+
+        <View style={styles.sectionTitleContainer}>
+          <View style={styles.titleRow}>
+            <Text style={styles.sectionTitle}>Resep Diet Saya</Text>
+            <View style={styles.accentLine} />
+          </View>
+          <Text style={styles.sectionSubtitle}>Daftar kreasi kuliner sehat Anda</Text>
+        </View>
       </View>
+    );
+  };
 
-      <View style={styles.profileCentralInfo}>
-        <View style={styles.avatarWrapper}>
-          <Image
-            source={{ uri: "https://api.dicebear.com/9.x/adventurer/png?seed=LaisaImama&accessoriesProbability=0&glassesProbability=0&backgroundColor=b6e3f4" }}
-            style={styles.avatar}
-          />
-        </View>
-        <Text style={styles.nameText}>Laisa Imama Fajarina.</Text>
-        <Text style={styles.memberText}>Diet Partner sejak 2026</Text>
-      </View>
-
-      <View style={styles.statsBar}>
-        <View style={styles.statBox}>
-          <Text style={styles.statValue}>{recipesData.length.toString()}</Text>
-          <Text style={styles.statLabel}>Resep</Text>
-        </View>
-        <View style={styles.statDivider} />
-        <View style={styles.statBox}>
-          <Text style={styles.statValue}>50K</Text>
-          <Text style={styles.statLabel}>Pengikut</Text>
-        </View>
-        <View style={styles.statDivider} />
-        <View style={styles.statBox}>
-          <Text style={styles.statValue}>500</Text>
-          <Text style={styles.statLabel}>Mengikuti</Text>
-        </View>
-      </View>
-
-      <View style={styles.sectionTitleContainer}>
-        <View style={styles.titleRow}>
-          <Text style={styles.sectionTitle}>Resep Diet Saya</Text>
-          <View style={styles.accentLine} />
-        </View>
-        <Text style={styles.sectionSubtitle}>Daftar kreasi kuliner sehat Anda</Text>
-      </View>
-    </View>
-  );
-
+  // 🔄 Komponen item list (Properti disesuaikan ke struktur kolom database Supabase Anda)
   const renderItem = ({ item }) => (
     <TouchableOpacity
       style={styles.gridCard}
       activeOpacity={0.8}
-      // FINAL FIX: Mengirimkan utuh satu objek resep (item) dengan nama parameter recipeData
       onPress={() => navigation.navigate('DetailRecipe', { recipeData: item })}
     >
       <View style={styles.imageContainer}>
-        <Image source={{ uri: item.image }} style={styles.recipeImage} />
+        {/* Properti diubah dari item.image -> item.cover_image */}
+        <Image source={{ uri: item.cover_image }} style={styles.recipeImage} />
         <View style={styles.badgeAbsolute}>
-          <Text style={styles.badgeText}>{item.category}</Text>
+          {/* Properti diubah dari item.category -> item.kategori */}
+          <Text style={styles.badgeText}>{item.kategori}</Text>
         </View>
       </View>
 
       <View style={styles.cardContent}>
-        <Text style={styles.recipeTitle} numberOfLines={2}>{item.title}</Text>
+        {/* Properti diubah dari item.title -> item.judul */}
+        <Text style={styles.recipeTitle} numberOfLines={2}>{item.judul}</Text>
         
         <View style={styles.metaInfoRow}>
           <View style={styles.metaItem}>
             <Flame color="#FF5A5F" size={12} />
-            <Text style={styles.metaText}>{item.calories} Kcal</Text>
+            {/* Properti diubah dari item.calories -> item.total_kalori */}
+            <Text style={styles.metaText}>{item.total_kalori} Kcal</Text>
           </View>
           <View style={styles.metaItem}>
             <Clock color={colors.grey()} size={12} />
-            <Text style={styles.metaText}>{item.duration} Min</Text>
+            {/* Properti diubah dari item.duration -> item.waktu_masak */}
+            <Text style={styles.metaText}>{item.waktu_masak} Min</Text>
           </View>
         </View>
       </View>
@@ -143,7 +240,7 @@ export default function Profile() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFF" translucent={false} />
-      {loading ? (
+      {loading && !refreshing ? (
         <View style={styles.loadingWrapper}>
           <ActivityIndicator size="large" color={colors.green()} />
         </View>
@@ -157,6 +254,14 @@ export default function Profile() {
           columnWrapperStyle={styles.gridRow}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          }
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyText}>Belum ada resep yang dibuat.</Text>
+            </View>
+          }
         />
       )}
       
@@ -175,6 +280,8 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FCEFEF' },
   loadingWrapper: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   listContent: { paddingBottom: 110 },
+  emptyContainer: { flex: 1, alignItems: 'center', marginTop: 40 },
+  emptyText: { fontFamily: "Poppins-Regular", color: colors.grey() },
   headerContainer: {
     backgroundColor: '#FFF',
     borderBottomLeftRadius: 36,

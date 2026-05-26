@@ -7,20 +7,27 @@ import {
   StyleSheet,
   ScrollView,
   ActivityIndicator,
+  TouchableOpacity,
   Alert,
 } from "react-native";
-import { ArrowLeft } from "lucide-react-native";
+import { ArrowLeft, Plus, SquarePlus } from "lucide-react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Image } from "expo-image";
+import * as ImagePicker from "expo-image-picker";
+import * as ImageManipulator from "expo-image-manipulator";
+
 import colors from "../../assets/theme/colors"; 
 import { fontType } from "../../assets/theme/fonts";
-import axios from "axios"; 
+import { supabase } from "../libs/supabase";
 
 const AddRecipe = () => {
   const navigation = useNavigation();
   const route = useRoute();
 
-  // State untuk mengontrol loading spinner saat simpan data
+  // State Kontrol Loading & Preview Image
   const [loading, setLoading] = useState(false);
+  const [image, setImage] = useState(null); // Menyimpan URI lokal dari Kamera
 
   // Menangkap data lemparan dari halaman sebelumnya jika dalam mode EDIT
   const editModeData = route.params?.editRecipeData;
@@ -37,16 +44,14 @@ const AddRecipe = () => {
     { id: 8, name: "High Protein" },
   ];
 
-  // State Utama Form (Semua input text ditampung sebagai String awal)
+  // State Utama Form
   const [recipeData, setRecipeData] = useState({
     title: "",
     description: "",
     category: {},
-    calories: "", // Menampung input total_kalori
-    duration: "", // Menampung input waktu_masak
+    calories: "", 
+    duration: "", 
   });
-
-  const [imageUrl, setImageUrl] = useState("");
 
   // Hook useEffect untuk memuat data resep lama jika mendeteksi Mode Edit
   useEffect(() => {
@@ -60,11 +65,12 @@ const AddRecipe = () => {
         calories: editModeData.calories || String(editModeData.total_kalori || ""),
         duration: editModeData.duration || String(editModeData.waktu_masak || ""),
       });
-      setImageUrl(editModeData.image || editModeData.cover_image || "");
+      // Jika mode edit memiliki gambar, set ke state image
+      setImage(editModeData.image || editModeData.cover_image || null);
     }
   }, [editModeData]);
 
-  // Handler pengubah state input
+  // Handler pengubah state input text
   const handleInputChange = (key, value) => {
     setRecipeData({
       ...recipeData,
@@ -72,63 +78,135 @@ const AddRecipe = () => {
     });
   };
 
-  // Fungsi Utama Simpan Data (POST Baru / PUT Edit) ke MockAPI
+  // 2. Fungsi Mengambil Gambar dari Kamera HP langsung
+  const handleImagePick = async () => {
+    const permissionResult = await ImagePicker.requestCameraPermissionsAsync();
+
+    if (!permissionResult.granted) {
+      Alert.alert(
+        "Izin Diperlukan",
+        "Aplikasi membutuhkan akses kamera untuk mengambil gambar resep.",
+      );
+      return;
+    }
+
+    let result = await ImagePicker.launchCameraAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [16, 9],
+      quality: 1,
+    });
+
+    console.log("Camera Result:", result);
+
+    if (!result.canceled) {
+      const manipulatedResult = await ImageManipulator.manipulateAsync(
+        result.assets[0].uri,
+        [{ resize: { width: 1920, height: 1080 } }],
+        { compress: 1, format: ImageManipulator.SaveFormat.JPEG },
+      );
+      setImage(manipulatedResult.uri);
+    }
+  };
+
+  // Fungsi Utama Upload Aset & Simpan/Update Data ke Supabase
   const handleSaveRecipe = async () => {
     // Validasi input wajib terisi
     if (!recipeData.title || !recipeData.description || !recipeData.category.name) {
-      Alert.alert("Peringatan", "Judul, Bahan/Langkah, dan Kategori wajib diisi!");
+      Alert.alert("Peringatan", "Judul, Deskripsi langkah, dan Kategori wajib diisi!");
+      return;
+    }
+
+    if (!image) {
+      Alert.alert("Peringatan", "Silakan ambil foto thumbnail resep terlebih dahulu!");
       return;
     }
 
     setLoading(true);
-
-    // Pemetaan payload data agar SINKRON dengan skema database baru Anda
-    const payload = {
-      judul: recipeData.title,
-      deskripsi: recipeData.description,
-      kategori: recipeData.category.name,
-      cover_image: imageUrl || "https://images.unsplash.com/photo-1490645935967-10de6ba17061?q=80&w=256",
-      penulis: "3b2b4e8c-12ec-4f76-8890-bc890123abcd", // Contoh placeholder UUID penulismu
-      total_kalori: recipeData.calories ? Number(recipeData.calories) : 0, // Dikonversi ke int4/integer
-      waktu_masak: recipeData.duration ? Number(recipeData.duration) : 0,   // Dikonversi ke int4/integer
-    };
+    let finalImageUrl = image;
 
     try {
+      // JIKA GAMBAR ADALAH FILE BARU DARI HP, UPLOAD KE STORAGE BUCKET "GoDiet"
+      if (image && !image.startsWith("http")) {
+        let filename = image.substring(image.lastIndexOf("/") + 1);
+        const extension = filename.split(".").pop();
+        const name = filename.split(".").slice(0, -1).join(".");
+        filename = `${name}_${Date.now()}.${extension}`;
+
+        const fileImage = await fetch(image);
+        const arrayBuffer = await fileImage.arrayBuffer();
+
+        // 🔄 SEKARANG SUDAH SINKRON: Menggunakan bucket "GoDiet" sesuai screenshot kamu
+        const { data: uploadData, error: uploadError } = await supabase.storage
+          .from("GoDiet") 
+          .upload(filename, arrayBuffer, {
+            contentType: "image/jpeg",
+            upsert: true,
+          });
+
+        if (uploadError) {
+          throw new Error(`Storage Error: ${uploadError.message}`);
+        }
+
+        // 🔄 Ambil Public URL dari bucket "GoDiet"
+        const { data: urlData } = supabase.storage.from("GoDiet").getPublicUrl(filename);
+        finalImageUrl = urlData.publicUrl;
+      }
+
+      // Pemetaan Objek Payload Database (Tabel data resep tetap bernama "resep")
+      const payload = {
+        judul: recipeData.title,
+        deskripsi: recipeData.description,
+        kategori: recipeData.category.name,
+        cover_image: finalImageUrl,
+        penulis: "3b2b4e8c-12ec-4f76-8890-bc890123abcd", // Placeholder UUID user
+        total_kalori: recipeData.calories ? Number(recipeData.calories) : 0,
+        waktu_masak: recipeData.duration ? Number(recipeData.duration) : 0,
+      };
+
       if (editModeData) {
-        // AKSI PUT: Mengupdate data yang sudah ada berdasarkan ID resep
-        await axios.put(
-          `https://6a0ece5f1736097c360a9306.mockapi.io/resep/${editModeData.id}`,
-          payload
-        );
-        Alert.alert("Sukses", "Resep berhasil diperbarui!");
-        navigation.pop(1); // Kembali ke screen sebelumnya dan refresh
+        // AKSI UPDATE (PUT DATA) ke tabel "resep"
+        const { error: updateError } = await supabase
+          .from("resep")
+          .update(payload)
+          .eq("id", editModeData.id);
+
+        if (updateError) throw updateError;
+
+        Alert.alert("Sukses", "Resep diet Anda berhasil diperbarui!");
+        navigation.navigate("MainApp", { screen: "Profile" });
       } else {
-        // AKSI POST: Menambahkan resep baru ke server MockAPI
-        await axios.post(
-          "https://6a0ece5f1736097c360a9306.mockapi.io/resep",
-          payload
-        );
-        Alert.alert("Sukses", "Resep baru berhasil diunggah ke Go Diet!");
-        navigation.goBack();
+        // AKSI TAMBAH BARU (POST DATA) ke tabel "resep"
+        const { error: insertError } = await supabase
+          .from("resep")
+          .insert({
+            ...payload,
+            created_at: new Date(),
+          });
+
+        if (insertError) throw insertError;
+
+        Alert.alert("Sukses", "Resep diet baru berhasil diunggah ke GoDiet!");
+        navigation.navigate("MainApp", { screen: "Profile" });
       }
     } catch (error) {
-      console.error("Gagal mengirim data resep ke MockAPI:", error);
-      Alert.alert("Error", "Gagal memproses data ke server API.");
+      console.error("Proses pemrosesan resep gagal:", error.message);
+      Alert.alert("Error", error.message || "Gagal memproses data ke server database.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       {/* HEADER */}
       <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack()} disabled={loading}>
+        <TouchableOpacity onPress={() => navigation.goBack()} disabled={loading}>
           <ArrowLeft color={colors.black()} size={24} />
-        </Pressable>
+        </TouchableOpacity>
         <View style={styles.headerTitleWrapper}>
           <Text style={styles.headerTitle}>
-            {editModeData ? "Edit Recipe" : "Post New Recipe"}
+            {editModeData ? "Edit Recipe" : "Write Recipe"}
           </Text>
         </View>
       </View>
@@ -144,8 +222,9 @@ const AddRecipe = () => {
             value={recipeData.title}
             onChangeText={(text) => handleInputChange("title", text)}
             placeholderTextColor={colors.grey(0.6)}
+            multiline
             style={inputStyles.titleInput}
-            disabled={loading}
+            editable={!loading}
           />
         </View>
 
@@ -159,45 +238,33 @@ const AddRecipe = () => {
             multiline
             textAlignVertical="top"
             style={inputStyles.contentInput}
-            disabled={loading}
+            editable={!loading}
           />
         </View>
 
-        {/* INPUT LINK GAMBAR */}
+        {/* INPUT TOTAL KALORI */}
         <View style={inputStyles.card}>
           <TextInput
-            placeholder="Image URL"
-            value={imageUrl}
-            onChangeText={(text) => setImageUrl(text)}
-            placeholderTextColor={colors.grey(0.6)}
-            style={inputStyles.contentInput}
-            disabled={loading}
-          />
-        </View>
-
-        {/* INPUT TOTAL KALORI (BARU) */}
-        <View style={inputStyles.card}>
-          <TextInput
-            placeholder="Total Calories (e.g. 350)"
+            placeholder="Total Calories (e.g. 350 Kcal)"
             value={recipeData.calories}
             onChangeText={(text) => handleInputChange("calories", text)}
-            keyboardType="numeric" // Membuka numpad otomatis di HP
+            keyboardType="numeric"
             placeholderTextColor={colors.grey(0.6)}
             style={inputStyles.contentInput}
-            disabled={loading}
+            editable={!loading}
           />
         </View>
 
-        {/* INPUT WAKTU MASAK (BARU) */}
+        {/* INPUT WAKTU MASAK */}
         <View style={inputStyles.card}>
           <TextInput
-            placeholder="Cooking Time in minutes (e.g. 20)"
+            placeholder="Cooking Time in minutes (e.g. 20 Min)"
             value={recipeData.duration}
             onChangeText={(text) => handleInputChange("duration", text)}
             keyboardType="numeric"
             placeholderTextColor={colors.grey(0.6)}
             style={inputStyles.contentInput}
-            disabled={loading}
+            editable={!loading}
           />
         </View>
 
@@ -210,14 +277,14 @@ const AddRecipe = () => {
                 item.id === recipeData.category.id || 
                 item.name === recipeData.category.name;
               return (
-                <Pressable
+                <TouchableOpacity
                   key={item.id}
                   onPress={() =>
                     handleInputChange("category", { id: item.id, name: item.name })
                   }
                   style={[
                     categoryStyles.item,
-                    { backgroundColor: isActive ? colors.green() : colors.grey(0.08) }
+                    { backgroundColor: isActive ? colors.black() : colors.grey(0.08) }
                   ]}
                   disabled={loading}
                 >
@@ -227,14 +294,52 @@ const AddRecipe = () => {
                   ]}>
                     {item.name}
                   </Text>
-                </Pressable>
+                </TouchableOpacity>
               );
             })}
           </View>
         </View>
+
+        {/* 4. AREA PREVIEW / UPLOAD THUMBNAIL GAMBAR KAK *) */}
+        {image ? (
+          <View style={{ position: "relative", marginTop: 8 }}>
+            <Image
+              style={{ width: "100%", height: 180, borderRadius: 12 }}
+              source={{ uri: image }}
+              contentFit="cover"
+            />
+            <TouchableOpacity
+              style={{
+                position: "absolute",
+                top: -5,
+                right: -5,
+                backgroundColor: colors.green(),
+                borderRadius: 25,
+                padding: 4,
+              }}
+              onPress={() => setImage(null)}
+              disabled={loading}
+            >
+              <Plus
+                size={20}
+                color={colors.white()}
+                style={{ transform: [{ rotate: "45deg" }] }}
+              />
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <TouchableOpacity onPress={handleImagePick} disabled={loading} style={{ marginTop: 8 }}>
+            <View style={inputStyles.borderDashed}>
+              <SquarePlus color={colors.grey(0.6)} size={42} />
+              <Text style={inputStyles.uploadText}>
+                Upload Thumbnail Resep
+              </Text>
+            </View>
+          </TouchableOpacity>
+        )}
       </ScrollView>
 
-      {/* BOTTOM BUTTON */}
+      {/* BOTTOM SUBMIT BAR */}
       <View style={styles.footer}>
         <Pressable
           style={({ pressed }) => [
@@ -244,16 +349,19 @@ const AddRecipe = () => {
           onPress={handleSaveRecipe}
           disabled={loading}
         >
-          {loading ? (
-            <ActivityIndicator color={colors.white()} />
-          ) : (
-            <Text style={styles.submitText}>
-              {editModeData ? "Update Recipe" : "Upload Recipe"}
-            </Text>
-          )}
+          <Text style={styles.submitText}>
+            {editModeData ? "Update Recipe" : "Upload"}
+          </Text>
         </Pressable>
       </View>
-    </View>
+
+      {/* OVERLAY LOADING SPINNER */}
+      {loading && (
+        <View style={styles.loadingOverlay}>
+          <ActivityIndicator size="large" color={colors.green()} />
+        </View>
+      )}
+    </SafeAreaView>
   );
 };
 
@@ -266,12 +374,11 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingHorizontal: 24,
+    flex: 2,
     flexDirection: "row",
     alignItems: "center",
     height: 60,
     backgroundColor: colors.white(),
-    borderBottomWidth: 1,
-    borderBottomColor: colors.grey(0.05),
   },
   headerTitleWrapper: {
     flex: 1,
@@ -285,8 +392,8 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 24,
-    paddingVertical: 20,
-    gap: 16,
+    paddingVertical: 10,
+    gap: 12,
   },
   footer: {
     padding: 20,
@@ -304,15 +411,33 @@ const styles = StyleSheet.create({
     fontFamily: fontType.button,
     fontSize: 16,
   },
+  loadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(255, 255, 255, 0.7)",
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 9999,
+  },
 });
 
 const inputStyles = StyleSheet.create({
   card: {
     borderWidth: 1,
-    borderColor: colors.grey(0.2),
+    borderColor: colors.grey(0.15),
     borderRadius: 12,
     padding: 15,
     backgroundColor: colors.white(),
+  },
+  borderDashed: {
+    borderWidth: 2,
+    borderColor: colors.grey(0.4),
+    borderStyle: "dashed",
+    borderRadius: 12,
+    gap: 10,
+    paddingVertical: 35,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#F8FAFC",
   },
   titleInput: {
     fontSize: 16,
@@ -323,6 +448,11 @@ const inputStyles = StyleSheet.create({
     fontSize: 14,
     fontFamily: fontType.body,
     color: colors.black(),
+  },
+  uploadText: {
+    fontFamily: "Poppins-Regular",
+    fontSize: 12,
+    color: colors.grey(0.6),
   },
 });
 
